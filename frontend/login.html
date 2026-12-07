@@ -6,8 +6,36 @@
     <title>Mahokshahvata | Sign in</title>
     <link rel="stylesheet" href="/styles.css" />
     <style>
-      .auth-wrap { min-height: calc(100vh - 64px); display: grid; place-items: center; padding: 32px 16px; }
-      .auth-card { width: 100%; max-width: 420px; }
+      .auth-wrap { min-height: calc(100vh - 64px); display: grid; place-items: center; padding: 40px 16px; }
+      .auth-layout { width: 100%; max-width: 1040px; display: grid; grid-template-columns: 1.1fr 420px; gap: 56px; align-items: center; }
+      .auth-card { width: 100%; max-width: 420px; justify-self: end; }
+      .intro h1 { margin: 6px 0 14px; font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; }
+      .intro .lead { margin: 0 0 24px; color: var(--muted); font-size: 1.0625rem; line-height: 1.55; max-width: 46ch; }
+      .intro-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.8125rem; font-weight: 600; }
+      .feature-list { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 14px; }
+      .feature-list li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
+      .feature-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); }
+      .feature-icon svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .feature-list b { display: block; font-weight: 600; color: var(--text); }
+      .feature-list span { color: var(--muted); font-size: 0.9375rem; }
+      .live-strip { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 12px 16px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); font-size: 0.875rem; color: var(--muted); }
+      .live-strip b { color: var(--text); font-weight: 600; }
+      .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 4px var(--pos-soft); display: inline-block; margin-right: 8px; vertical-align: 1px; }
+      .live-dot.closed { background: var(--neutral); box-shadow: 0 0 0 4px var(--neutral-soft); }
+      .intro-links { margin-top: 16px; font-size: 0.875rem; color: var(--muted); }
+      .intro-links a { color: var(--accent); text-decoration: none; font-weight: 600; }
+      .intro-links a:hover { text-decoration: underline; }
+      .password-wrap { position: relative; margin-bottom: 12px; }
+      .password-wrap input { padding-right: 64px; margin-bottom: 0; }
+      .auth-card [hidden] { display: none !important; }  /* button styles set display, which beats [hidden] */
+      .password-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 6px 8px; color: var(--accent); font-size: 0.8125rem; font-weight: 600; cursor: pointer; border-radius: 8px; }
+      .password-toggle:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+      .auth-note { margin: 14px 0 0; font-size: 0.8125rem; color: var(--muted); text-align: center; }
+      @media (max-width: 900px) {
+        .auth-layout { grid-template-columns: 1fr; gap: 28px; max-width: 460px; }
+        .auth-card { justify-self: stretch; max-width: none; order: -1; }
+        .intro h1 { font-size: 1.75rem; }
+      }
       .auth-card form { display: grid; gap: 6px; margin-top: 12px; }
       .auth-card input { width: 100%; }
       .auth-card button[type="submit"] { width: 100%; margin-top: 12px; }
@@ -34,6 +62,29 @@
     </nav>
 
     <main class="auth-wrap">
+      <div class="auth-layout">
+      <section class="intro" aria-labelledby="introTitle">
+        <span class="intro-pill">Paper trading · $0 at risk</span>
+        <h1 id="introTitle">Practice investing with $100,000 that isn’t real.</h1>
+        <p class="lead">Sign up and get a simulated portfolio to invest in real US stocks. Prices, news and rankings are live; the money is not.</p>
+        <ul class="feature-list">
+          <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>
+            <div><b>4,000 US stocks, ranked by momentum</b><span>Prices every 5 minutes, with a plain-English reason for each score.</span></div></li>
+          <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+            <div><b>Market news read by AI</b><span>Claude labels each headline positive, negative or neutral.</span></div></li>
+          <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>
+            <div><b>Trade stocks and options</b><span>Fractional shares, “$100 of AAPL” orders and a preview before every trade.</span></div></li>
+          <li><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+            <div><b>An autopilot with guardrails</b><span>Buys by momentum, skips bad news, and stops itself after a bad day.</span></div></li>
+        </ul>
+        <div class="live-strip" id="liveStrip">
+          <span><span class="live-dot" id="liveDot"></span><b id="liveMarket">Live market data</b></span>
+          <span id="liveStocks"><b>4,000</b> stocks tracked</span>
+          <span id="liveUpdated">Prices every 5 minutes</span>
+        </div>
+        <p class="intro-links">Built on Google Cloud with Kubernetes. <a href="https://tharun-yatarla02.github.io/portfolio/projects/mahokshahvata/" target="_blank" rel="noopener">How it was built →</a></p>
+      </section>
+
       <div class="card premium-card auth-card">
         <span class="eyebrow">Paper trading, no real money</span>
         <h2 id="authTitle">Sign in</h2>
@@ -47,7 +98,10 @@
           <label class="label" for="authEmail">Email</label>
           <input id="authEmail" type="email" autocomplete="email" maxlength="254" required />
           <label class="label" for="authPassword">Password</label>
-          <input id="authPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required />
+          <div class="password-wrap">
+            <input id="authPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required />
+            <button id="passwordToggle" class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
           <button id="authSubmit" type="submit">Sign in</button>
         </form>
         <div class="status" id="authStatus" role="alert" style="margin-top: 14px; display: none;"></div>
@@ -59,7 +113,9 @@
 
         <div class="auth-divider">or</div>
         <button id="googleButton" class="secondary auth-demo" type="button">Continue with Google</button>
-        <button id="demoButton" class="secondary auth-demo" type="button" style="margin-top: 8px;">Continue with demo account</button>
+        <button id="demoButton" class="secondary auth-demo" type="button" style="margin-top: 8px;" hidden>Continue with demo account</button>
+        <p class="auth-note">No real money, no card needed. Every portfolio is simulated.</p>
+      </div>
       </div>
     </main>
 
@@ -69,6 +125,11 @@
       if (getAuthToken()) window.location.replace(next);  // already signed in
 
       let mode = 'login';
+      // People who have signed in on this browser before see "Sign in"; everyone
+      // else (e.g. arriving from a shared link) starts on "Create your account".
+      const RETURNING_KEY = 'mahokshahvata_returning';
+      function isReturning() { try { return localStorage.getItem(RETURNING_KEY) === '1'; } catch { return false; } }
+      function rememberReturning() { try { localStorage.setItem(RETURNING_KEY, '1'); } catch {} }
       const form = document.getElementById('authForm');
       const statusEl = document.getElementById('authStatus');
       const submit = document.getElementById('authSubmit');
@@ -78,7 +139,7 @@
         const registering = mode === 'register';
         document.getElementById('authTitle').textContent = registering ? 'Create your account' : 'Sign in';
         document.getElementById('authSubtitle').textContent = registering
-          ? 'Start with a simulated portfolio. Your data is saved to your account.'
+          ? 'Get $100,000 in simulated cash. It takes 20 seconds.'
           : 'Welcome back. Your portfolios are waiting.';
         document.getElementById('nameField').hidden = !registering;
         document.getElementById('authPassword').autocomplete = registering ? 'new-password' : 'current-password';
@@ -143,6 +204,7 @@
       }
 
       document.getElementById('switchMode').addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
+      if (!isReturning() || new URLSearchParams(window.location.search).get('mode') === 'register') setMode('register');
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -163,6 +225,7 @@
           const body = mode === 'register' ? { name, email, password } : { email, password };
           const session = await apiFetch(`/auth/${mode}`, { method: 'POST', body: JSON.stringify(body) });
           setAuthToken(session.token);
+          rememberReturning();
           window.location.replace(next);
         } catch (error) {
           if (mode === 'register' && error.status === 409) showEmailTaken(email, error.message);
@@ -200,6 +263,7 @@
           });
           await firebaseSignOut(auth);
           setAuthToken(session.token);
+          rememberReturning();
           window.location.replace(next);
         } catch (error) {
           const closed = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code);
@@ -208,10 +272,43 @@
         }
       });
 
+      // Show/hide password
+      const passwordInput = document.getElementById('authPassword');
+      const passwordToggle = document.getElementById('passwordToggle');
+      passwordToggle.addEventListener('click', () => {
+        const show = passwordInput.type === 'password';
+        passwordInput.type = show ? 'text' : 'password';
+        passwordToggle.textContent = show ? 'Hide' : 'Show';
+        passwordToggle.setAttribute('aria-pressed', String(show));
+        passwordToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      });
+
+      // The demo button only appears when the server has the demo account on
+      // (USE_DEMO_AUTH). The check doesn't store anything.
+      fetch('/auth/me', { headers: { Authorization: 'Bearer demo-token' } })
+        .then((r) => { if (r.ok) document.getElementById('demoButton').hidden = false; })
+        .catch(() => {});
+
+      // Live numbers for the intro panel (public endpoint); the static text stays if it fails.
+      fetch('/momentum?limit=1').then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (!d || !d.status) return;
+        const s = d.status, m = d.market || {};
+        if (s.tracked) document.getElementById('liveStocks').innerHTML = `<b>${s.tracked.toLocaleString('en-US')}</b> stocks tracked`;
+        if (s.quotes_updated_at) {
+          const mins = Math.max(0, Math.round((Date.now() - Date.parse(s.quotes_updated_at)) / 60000));
+          document.getElementById('liveUpdated').textContent = mins < 1 ? 'Prices updated just now' : `Prices updated ${mins} min ago`;
+        }
+        if (typeof m.open === 'boolean') {
+          document.getElementById('liveMarket').textContent = m.open ? 'Market open' : 'Market closed';
+          document.getElementById('liveDot').classList.toggle('closed', !m.open);
+        }
+      }).catch(() => {});
+
       document.getElementById('demoButton').addEventListener('click', async () => {
         setAuthToken('demo-token');
         try {
           await apiFetch('/auth/me');
+          rememberReturning();
           window.location.replace(next);
         } catch {
           setAuthToken(null);
