@@ -1181,13 +1181,6 @@ def health():
     return {"status": "ok", "version": VERSION}
 
 
-@app.get("/debug/fail")
-def debug_fail():
-    """A controlled HTTP 500 for the monitoring demo: one ERROR log line with
-    status 500, which the 5xx log-based metric and its alert count."""
-    raise RuntimeError("controlled failure for the monitoring demo (/debug/fail)")
-
-
 @app.get("/ready")
 def ready():
     """Readiness: this pod can serve real requests, so the database answers
