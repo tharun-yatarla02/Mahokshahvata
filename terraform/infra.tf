@@ -27,7 +27,7 @@ resource "google_sql_database_instance" "db" {
     tier                        = "db-f1-micro"
     edition                     = "ENTERPRISE"
     availability_type           = "ZONAL"
-    activation_policy           = "ALWAYS"
+    activation_policy           = "NEVER" # stopped since Dec 11, 2026 (free-tier hosting on the VM); "ALWAYS" to start it
     disk_type                   = "PD_SSD"
     disk_size                   = 10
     disk_autoresize             = true
@@ -192,10 +192,13 @@ resource "google_container_node_pool" "app" {
   name     = "pool-medium"
   cluster  = google_container_cluster.app.name
   location = local.zone
-  autoscaling {
-    min_node_count = 1 # was 2-3 until Nov 20, 2026 (1 app replica now)
-    max_node_count = 2
-  }
+  # No autoscaling since Dec 11, 2026: the pool is resized to 0 nodes (free-tier hosting
+  # on the VM). With autoscaling on, GKE's own system pods would bring a paid node back.
+  # To run on Kubernetes again, restore this block (it was min 1, max 2) and resize to 1:
+  # autoscaling {
+  #   min_node_count = 1
+  #   max_node_count = 2
+  # }
   management {
     auto_repair  = true
     auto_upgrade = true

@@ -1,9 +1,19 @@
 # Project Status
 
-_Last updated: 2026-11-20 (presentation done; low-cost mode: 1 pod, 1 node)_
+_Last updated: 2026-12-11 (free-tier hosting on the e2-micro VM; GKE and Cloud SQL stopped, not deleted)_
 
 Picking this up? Read [HANDOFF.md](HANDOFF.md) first (setup, architecture,
 gotchas, and a starting point for each open task).
+
+**Dec 11: free-tier hosting.** The site moved to https://34-122-164-209.sslip.io on the free
+e2-micro VM: app, PostgreSQL and Caddy (Let's Encrypt) in Docker (`docker-compose.free.yml`).
+The database was copied from Cloud SQL with pg_dump/pg_restore; all 10 tables matched row
+for row. Downtime was about 10 minutes. GKE is at 0 nodes with its load balancer removed, and
+Cloud SQL is stopped; nothing was deleted. The pipeline now deploys by moving the image tag
+`live`, which the VM pulls every 2 minutes, and rolls back by moving it back. Daily database
+backups go to the storage bucket. Expected bill: about $3.65/month for the VM's IP, plus
+~$10/month for the parked Cloud SQL disk and the reserved GKE IP until those are deleted.
+Details and the way back to Kubernetes: README, "Hosting".
 
 **Nov 20: low-cost mode.** After the course presentation the site was shrunk for 1–10
 users. It stays online at the same link: HPA 1–2 replicas (was 2–4), node pool autoscaling
@@ -12,7 +22,7 @@ every eviction with only 1 pod), app CPU request 100m with an HPA target of 300%
 60% didn't fit next to GKE's system pods on one node). This cuts the cost from about $85 to $55–60 a month.
 The trade-off is about a minute of downtime when the single pod is replaced. How to switch
 between low-cost, full and off is in the README section
-["Turning it up, down or off"](../README.md#turning-it-up-down-or-off).
+["Hosting"](../README.md#hosting-free-tier-current-and-how-to-switch-back-to-kubernetes) (the Kubernetes modes are in `git show 80bea70:README.md`).
 
 ## Nov 19: stock list raised to 4,000
 

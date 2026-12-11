@@ -1,0 +1,58 @@
+# Free-tier hosting (since Dec 11, 2026): the whole site on the one e2-micro VM that
+# Google's free tier covers (us-central1, 30 GB standard disk). Used together with
+# docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.free.yml up -d
+#
+# What runs here instead of the paid services:
+#   - db:    PostgreSQL 16 in a container, data in /opt/mahokshahvata/pgdata on the VM's
+#            disk (replaces Cloud SQL; Cloud SQL is stopped, not deleted).
+#   - app:   the same image GKE ran, tag "live". The pipeline moves that tag after the tests
+#            pass; deploy/vm_update.sh on the VM pulls it every 2 minutes.
+#   - caddy: HTTPS with a free Let's Encrypt certificate for the sslip.io name of the VM's IP
+#            (replaces the Google load balancer); http redirects to https.
+# Still in Google services, all inside their free tiers: the storage bucket (photos, market
+# cache), Secret Manager (keys, read at startup), Artifact Registry (the image).
+# Nothing secret is written here; DB_PASSWORD is only passed in once, when the database
+# folder is first created (see the README, "Free-tier hosting").
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: mahokshahvata
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}   # read only when ./pgdata is empty (first start)
+    # Sized for a 1 GB VM: the whole database is under 10 MB.
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20",
+              "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB"]
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d mahokshahvata"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  app:
+    image: us-central1-docker.pkg.dev/project-262a2026-879b-4b49-88e/mahokshahvata/app:live
+    environment:
+      DB_HOST: db                 # the container above; not reachable from outside the VM
+      DB_SSLMODE: disable         # traffic never leaves the VM's private Docker network
+      DATA_BUCKET: project-262a2026-879b-4b49-88e-app-data
+      SECRETS_PROJECT: project-262a2026-879b-4b49-88e
+      FIREBASE_PROJECT_ID: mahokshahvata   # Google sign-in only; no key file
+      MARKET_UNIVERSE_SIZE: "4000"
+    depends_on:
+      db: { condition: service_healthy }
+
+  caddy:
+    command: caddy reverse-proxy --from 34-122-164-209.sslip.io --to app:8000
+    ports:
+      - "443:443"
+    volumes:
+      - ./caddy-data:/data   # keeps the certificate across restarts (Let's Encrypt rate limits)

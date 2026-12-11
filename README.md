@@ -19,92 +19,95 @@ No real money is traded — every portfolio is simulated.
 > Pages → branch `master`, folder `/ (root)`) it is at
 > https://tharun-yatarla02.github.io/Mahokshahvata/presentation/
 
-**Live (low-cost mode since Nov 20, 2026):** https://34-8-137-93.sslip.io on GKE, 1–2 replicas on 1–2 nodes behind a
-Google HTTPS load balancer with a managed certificate (http redirects to https). Every
-push to `master` is tested, built, deployed, health-checked and rolled back on failure
-by GitHub Actions; JSON logs feed a 5xx metric, a dashboard and an email alert
-([docs/deploy/MILESTONE6.md](docs/deploy/MILESTONE6.md)). The
-pods keep no state: data is in Cloud SQL for PostgreSQL on a private IP, files are in a
-private Cloud Storage bucket, and keys are in Secret Manager, all reached as the
-`mahokshahvata-vm` service account. Google sign-in uses the team's Firebase project
-`mahokshahvata` with no key file. Details: [docs/deploy/MILESTONE5.md](docs/deploy/MILESTONE5.md).
-The old VM (http://34.122.164.209) still exists with its app stopped.
+**Live (free-tier hosting since Dec 11, 2026):** https://34-122-164-209.sslip.io, on the one
+e2-micro VM that Google's free tier covers. The VM runs the app, PostgreSQL and Caddy
+(HTTPS with a free Let's Encrypt certificate; http redirects to https) in Docker
+([docker-compose.free.yml](docker-compose.free.yml)). Files stay in the private Cloud Storage
+bucket and keys in Secret Manager, both within their free tiers, reached as the
+`mahokshahvata-vm` service account with no key files. Every push to `master` is tested,
+built and deployed by GitHub Actions, health-checked through the public URL and rolled
+back on failure. Google sign-in uses the team's Firebase project `mahokshahvata`.
 
-## Turning it up, down or off
+How it got here: Kubernetes (GKE) with Cloud SQL, a load balancer and autoscaling from
+Milestone 5 to Dec 11 ([docs/deploy/MILESTONE5.md](docs/deploy/MILESTONE5.md),
+[docs/deploy/MILESTONE6.md](docs/deploy/MILESTONE6.md)); that setup is switched off, not
+deleted, and can be turned back on (below). Its old address, https://34-8-137-93.sslip.io,
+no longer answers.
 
-After the course presentation (Nov 20, 2026) the site was shrunk to fit 1–10 users. It
-stays online with the same link, and every push to `master` still deploys. There are
-three settings. Switch between them with the commands below, from the repo root. Each
-`gcloud` line needs `--project project-262a2026-879b-4b49-88e` (or that project set as
-your default), and `kubectl` needs `gcloud components install gke-gcloud-auth-plugin`.
+## Hosting: free tier (current), and how to switch back to Kubernetes
 
-| Mode | Pods | Nodes (e2-medium) | Online? | About $/month |
-|---|---|---|---|---|
-| **Low-cost (current)** | 1, up to 2 under load | 1, up to 2 | Yes | ~$55–60 |
-| Full (as presented) | 2–4 | 2–3 | Yes, and survives a pod or node failure | ~$85 |
-| Off | 0 | 0 | No | ~$15–20 |
+With 1–10 users, one small VM is plenty. Everything that cost money is stopped, and
+nothing was deleted.
 
-Where the low-cost money goes: 1 node ~$25, the HTTPS load balancer ~$18, Cloud SQL
-(`db-f1-micro`, 10 GB) ~$10, the stopped old VM's disk and IP ~$8, image registry under
-$1. The GKE cluster fee is covered by Google's free tier for one zonal cluster.
+| | Free tier (current) | Kubernetes, low-cost | Kubernetes, full (as presented) |
+|---|---|---|---|
+| Runs on | 1 × e2-micro VM (free) | 1–2 GKE nodes | 2–3 GKE nodes, 2–4 pods |
+| Database | PostgreSQL in Docker on the VM | Cloud SQL | Cloud SQL |
+| HTTPS | Caddy + Let's Encrypt | Google load balancer | Google load balancer |
+| Address | https://34-122-164-209.sslip.io | https://34-8-137-93.sslip.io | same |
+| About $/month | **~$3.65** for the VM's public IP, plus the parked items below | ~$55–60 | ~$85 |
 
-**What low-cost gives up:** with a single pod there is no spare, so the site is down for
-about a minute whenever that pod is replaced: a deploy (the new pod starts before the old
-one stops, so normally no gap), a crash, or a GKE node upgrade. Under load, the HPA still
-adds a second pod and the autoscaler a second node.
+**Still billed while parked (not deleted, as asked):** the stopped Cloud SQL instance's
+10 GB disk and its backups (~$2–3/month), the reserved but unused GKE address 34.8.137.93
+(~$7/month) and the image registry above its free 0.5 GB (cents). Deleting those three
+would bring the bill down to about the VM's IP alone; turning Kubernetes back on then
+needs a new address and a database restore from the bucket backups.
 
-### Low-cost mode (current)
+### How the free setup works
+
+- **Containers** (`/opt/mahokshahvata` on the VM): `db` (postgres:16-alpine, data in
+  `./pgdata`), `app` (the image tagged `live`) and `caddy` (certificates in `./caddy-data`).
+  Only Caddy publishes ports (80, 443); the database is not reachable from outside.
+- **Deploys:** the pipeline moves the image tag `live` to the new commit after the tests
+  pass. A systemd timer on the VM runs [deploy/vm_update.sh](deploy/vm_update.sh) every
+  2 minutes: it pulls `live` and restarts only the app container when the image changed
+  (about a minute of downtime per deploy). If the health check fails, the pipeline moves
+  `live` back to the previous commit. A deploy takes 3–8 minutes end to end.
+- **Backups:** [deploy/vm_backup.sh](deploy/vm_backup.sh) runs daily at 08:00 UTC: a
+  `pg_dump` kept 14 days on the VM and copied to `gs://project-262a2026-879b-4b49-88e-app-data/backups/`.
+  The move from Cloud SQL is also there as `cloudsql_2026-12-11T1715.dump` on the VM
+  (all 10 tables matched row for row).
+- **Setup or refresh:** `./deploy/free_tier_setup.sh` copies the compose files and scripts,
+  installs both timers and starts everything. Safe to re-run.
+- **Firewall:** `mahokshahvata-web` allows 80/443 from anywhere; SSH (`mahokshahvata-ssh`)
+  only from the team's IPs.
+
+Day-to-day commands (`P=project-262a2026-879b-4b49-88e`):
 
 ```bash
-# k8s/hpa.yaml: minReplicas 1, maxReplicas 2, target 300%.  k8s/pdb.yaml: maxUnavailable 1.
-kubectl apply -f k8s/hpa.yaml -f k8s/pdb.yaml
-# CPU request 100m so the app and GKE's system pods fit on one node (250m did not):
-kubectl set resources deployment/app -c app --requests=cpu=100m,memory=512Mi
-gcloud container clusters update mahokshahvata --zone us-central1-a \
-  --node-pool pool-medium --enable-autoscaling --min-nodes 1 --max-nodes 2
+gcloud compute ssh mahokshahvata --zone us-central1-a --project $P
+cd /opt/mahokshahvata; C="sudo docker compose -f docker-compose.yml -f docker-compose.free.yml"
+$C ps                          # what's running
+$C logs --tail 50 app          # app logs (JSON lines)
+$C restart app                 # restart the app
+sudo systemctl start mahokshahvata-backup.service   # back up now
+$C exec db psql -U app -d mahokshahvata             # SQL prompt
 ```
-The extra pod goes after about 2 minutes. The autoscaler removes the spare node once
-everything fits on one; to hurry it, `kubectl drain <spare node> --ignore-daemonsets
---delete-emptydir-data` and it goes within about 10 minutes.
 
-### Full mode (for a demo, grading or real traffic)
+To restore a backup: `$C exec -T db pg_restore -U app -d mahokshahvata --clean --if-exists --no-owner < backups/<file>.dump`.
 
-1. In `k8s/hpa.yaml` set `minReplicas: 2`, `maxReplicas: 4` and `averageUtilization: 60`. In `k8s/pdb.yaml`
-   replace `maxUnavailable: 1` with `minAvailable: 1`. In `terraform/infra.tf` set
-   `min_node_count = 2` and `max_node_count = 3`.
-2. Apply:
+### Switching back to Kubernetes (about 30 minutes)
+
+1. Start Cloud SQL and wait for `RUNNABLE`:
+   `gcloud sql instances patch mahokshahvata-db --activation-policy=ALWAYS --project $P`
+2. Copy the current data from the VM into Cloud SQL (it still holds the Dec 11 data):
+   dump on the VM with `$C exec -T db pg_dump -U app -d mahokshahvata -Fc > now.dump`, then
+   from the VM (it can reach Cloud SQL's private IP) restore with the app's password from
+   Secret Manager: `pg_restore -h 10.27.48.3 -U app -d mahokshahvata --clean --if-exists --no-owner now.dump`.
+3. Nodes, pods and the load balancer:
    ```bash
-   gcloud container clusters update mahokshahvata --zone us-central1-a \
-     --node-pool pool-medium --enable-autoscaling --min-nodes 2 --max-nodes 3
-   kubectl set resources deployment/app -c app --requests=cpu=250m,memory=512Mi
-   kubectl apply -f k8s/hpa.yaml -f k8s/pdb.yaml
-   kubectl get pods -w        # 2 pods Running and 1/1 Ready within ~2 minutes
+   gcloud container clusters update mahokshahvata --zone us-central1-a --project $P --node-pool pool-medium --enable-autoscaling --min-nodes 1 --max-nodes 2
+   gcloud container clusters resize mahokshahvata --zone us-central1-a --project $P --node-pool pool-medium --num-nodes 1
+   kubectl scale deployment/app --replicas=1
+   kubectl apply -f k8s/ingress.yaml    # only this file; k8s/deployment.yaml still names app:v6
    ```
-3. Set `cpu: 250m` in `k8s/deployment.yaml` too (for the record; it is never applied
-   whole). Commit the four files with `[skip ci]`.
+4. Point the pipeline back at GKE: restore the `deploy` job of `.github/workflows/ci.yml`
+   from commit `80bea70` (`git show 80bea70:.github/workflows/ci.yml`).
+5. Stop the VM's stack (`$C down`) so only one copy of the app writes data, and change the
+   links back to https://34-8-137-93.sslip.io.
 
-**Only ever apply these single files.** Don't run `kubectl apply -f k8s/`:
-`k8s/deployment.yaml` still names the old image `app:v6` and would roll the site back to
-old code. The pipeline sets the image.
-
-### Off (site down, data kept)
-
-Full stop and restart steps, tested on Nov 9 and Nov 18, are in
-[docs/PROJECT_STATUS.md, "Restarting after a pause"](docs/PROJECT_STATUS.md#restarting-after-a-pause-in-this-order).
-In short, to stop: `kubectl scale deployment/app --replicas=0`, then nodes to 0
-(`gcloud container clusters update mahokshahvata --zone us-central1-a --node-pool pool-medium --no-enable-autoscaling`
-and `gcloud container clusters resize mahokshahvata --zone us-central1-a --node-pool pool-medium --num-nodes 0`),
-then `gcloud sql instances patch mahokshahvata-db --activation-policy=NEVER`. To start
-again, follow the restart steps in that order: database first, then nodes, then pods.
-Restarting takes about 20 minutes. While it's off, use `[skip ci]` on pushes, or the
-pipeline fails because it has nowhere to deploy.
-
-### Checking it
-
-```bash
-kubectl get hpa,pods,nodes
-curl -s https://34-8-137-93.sslip.io/health    # shows the deployed commit
-```
+For the full or low-cost Kubernetes settings (pods, nodes, PDB, CPU request) see
+`git show 80bea70:README.md`, section "Turning it up, down or off".
 
 ## Project layout
 
