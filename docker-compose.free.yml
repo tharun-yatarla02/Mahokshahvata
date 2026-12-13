@@ -51,7 +51,9 @@ services:
       db: { condition: service_healthy }
 
   caddy:
-    command: caddy reverse-proxy --from 34-122-164-209.sslip.io --to app:8000
+    # __SITE_HOST__ is filled in by deploy/free_tier_setup.sh from the VM's current
+    # external IP (for example 34-1-2-3.sslip.io), so a new IP needs no edit here.
+    command: caddy reverse-proxy --from __SITE_HOST__ --to app:8000
     ports:
       - "443:443"
     volumes:

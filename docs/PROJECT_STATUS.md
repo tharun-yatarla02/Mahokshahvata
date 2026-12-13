@@ -1,9 +1,16 @@
 # Project Status
 
-_Last updated: 2026-12-11 (free-tier hosting on the e2-micro VM; GKE and Cloud SQL stopped, not deleted)_
+_Last updated: 2026-12-13 (everything switched off, nothing deleted except the VM's public IP; about $2–3/month)_
 
 Picking this up? Read [HANDOFF.md](HANDOFF.md) first (setup, architecture,
 gotchas, and a starting point for each open task).
+
+**Dec 13: switched off.** After a final backup (`backups/daily_2026-12-13.dump` in the
+bucket) the VM was stopped and its static IP released (an unattached IP would cost more than
+a running one). The site is offline. CI still tests every push; the deploy job runs only when
+the repo variable `SITE_HOST` is set, and it isn't. Only Cloud SQL's stopped disk is still
+billed (~$2–3/month). To turn it back on, see the README section "Hosting: off (current), how
+to turn it back on".
 
 **Dec 11: free-tier hosting.** The site moved to https://34-122-164-209.sslip.io on the free
 e2-micro VM: app, PostgreSQL and Caddy (Let's Encrypt) in Docker (`docker-compose.free.yml`).

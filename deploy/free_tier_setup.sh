@@ -27,6 +27,12 @@ sudo install -m 755 /tmp/vm_update.sh $DIR/vm_update.sh && rm -f /tmp/vm_update.
 sudo install -m 755 /tmp/vm_backup.sh $DIR/vm_backup.sh && rm -f /tmp/vm_backup.sh
 # Old VM-era overlay (Cloud SQL); the free setup doesn't use it.
 sudo rm -f $DIR/docker-compose.vm.yml
+# The site's address comes from the VM's external IP: 34.1.2.3 -> 34-1-2-3.sslip.io
+IP=$(curl -sf -H 'Metadata-Flavor: Google' \
+  http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)
+[ -n "$IP" ] || { echo "The VM has no external IP; add one first (README)"; exit 1; }
+SITE_HOST="${IP//./-}.sslip.io"
+sudo sed -i "s/__SITE_HOST__/$SITE_HOST/" $DIR/docker-compose.free.yml
 
 sudo tee /etc/systemd/system/mahokshahvata-update.service >/dev/null <<'UNIT'
 [Unit]
@@ -72,5 +78,6 @@ DB_PASSWORD=$(gcloud secrets versions access latest --secret db-password)
 sudo DB_PASSWORD="$DB_PASSWORD" docker compose -f docker-compose.yml -f docker-compose.free.yml up -d --remove-orphans
 unset DB_PASSWORD
 sudo docker compose -f docker-compose.yml -f docker-compose.free.yml ps
+echo "Free-tier setup done: https://$SITE_HOST"
+echo "Next: set the GitHub variable SITE_HOST=$SITE_HOST and add it to Firebase authorized domains (README)."
 EOF
-echo "Free-tier setup done: https://34-122-164-209.sslip.io"

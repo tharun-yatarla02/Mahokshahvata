@@ -53,7 +53,10 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    # Runs only while the site is on: the repo variable SITE_HOST holds its address
+    # (for example 34-1-2-3.sslip.io). Unset since Dec 13, 2026 (VM stopped), so pushes
+    # are tested but not deployed. README: "Turning the site back on".
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.SITE_HOST != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency: { group: deploy-vm, cancel-in-progress: false }   # one deploy at a time, in push order
@@ -65,7 +68,7 @@ jobs:
       REPO: us-central1-docker.pkg.dev/project-262a2026-879b-4b49-88e/mahokshahvata/app
       IMAGE: us-central1-docker.pkg.dev/project-262a2026-879b-4b49-88e/mahokshahvata/app:${{ github.sha }}
       AR_API: https://artifactregistry.googleapis.com/v1/projects/project-262a2026-879b-4b49-88e/locations/us-central1/repositories/mahokshahvata/packages/app
-      URL: https://34-122-164-209.sslip.io
+      URL: https://${{ vars.SITE_HOST }}
     steps:
       - uses: actions/checkout@v7
       # No key file: terraform/ci.tf trusts pushes to master of this repo only.

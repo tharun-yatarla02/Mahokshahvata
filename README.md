@@ -19,41 +19,72 @@ No real money is traded — every portfolio is simulated.
 > Pages → branch `master`, folder `/ (root)`) it is at
 > https://tharun-yatarla02.github.io/Mahokshahvata/presentation/
 
-**Live (free-tier hosting since Dec 11, 2026):** https://34-122-164-209.sslip.io, on the one
-e2-micro VM that Google's free tier covers. The VM runs the app, PostgreSQL and Caddy
-(HTTPS with a free Let's Encrypt certificate; http redirects to https) in Docker
-([docker-compose.free.yml](docker-compose.free.yml)). Files stay in the private Cloud Storage
-bucket and keys in Secret Manager, both within their free tiers, reached as the
-`mahokshahvata-vm` service account with no key files. Every push to `master` is tested,
-built and deployed by GitHub Actions, health-checked through the public URL and rolled
-back on failure. Google sign-in uses the team's Firebase project `mahokshahvata`.
+**Status (since Dec 13, 2026): switched off, nothing deleted.** The site is not online. The
+code, the 20-slide deck (link above) and every cloud resource except the VM's public IP are
+kept, and the data is backed up in Cloud Storage. It can be turned back on in about 15 minutes (below).
 
 How it got here: Kubernetes (GKE) with Cloud SQL, a load balancer and autoscaling from
 Milestone 5 to Dec 11 ([docs/deploy/MILESTONE5.md](docs/deploy/MILESTONE5.md),
-[docs/deploy/MILESTONE6.md](docs/deploy/MILESTONE6.md)); that setup is switched off, not
-deleted, and can be turned back on (below). Its old address, https://34-8-137-93.sslip.io,
-no longer answers.
+[docs/deploy/MILESTONE6.md](docs/deploy/MILESTONE6.md)), then from Dec 11 to Dec 13 one free
+e2-micro VM at https://34-122-164-209.sslip.io. Neither old address answers any more.
 
-## Hosting: free tier (current), and how to switch back to Kubernetes
+## Hosting: off (current), how to turn it back on
 
-With 1–10 users, one small VM is plenty. Everything that cost money is stopped, and
-nothing was deleted.
+| | Off (current) | Free tier VM | Kubernetes, low-cost | Kubernetes, full (as presented) |
+|---|---|---|---|---|
+| Runs on | nothing | 1 × e2-micro VM (free) | 1–2 GKE nodes | 2–3 GKE nodes, 2–4 pods |
+| Database | backups in the bucket; VM disk kept | PostgreSQL in Docker on the VM | Cloud SQL | Cloud SQL |
+| HTTPS | – | Caddy + Let's Encrypt | Google load balancer | Google load balancer |
+| About $/month | **~$2–3** | ~$6 (VM public IP ~$3.65) | ~$55–60 | ~$85 |
 
-| | Free tier (current) | Kubernetes, low-cost | Kubernetes, full (as presented) |
-|---|---|---|---|
-| Runs on | 1 × e2-micro VM (free) | 1–2 GKE nodes | 2–3 GKE nodes, 2–4 pods |
-| Database | PostgreSQL in Docker on the VM | Cloud SQL | Cloud SQL |
-| HTTPS | Caddy + Let's Encrypt | Google load balancer | Google load balancer |
-| Address | https://34-122-164-209.sslip.io | https://34-8-137-93.sslip.io | same |
-| About $/month | **~$3.65** for the VM's public IP, plus the parked items below | ~$55–60 | ~$85 |
+**What exists now, and what it costs:**
 
-**Still billed while parked (not deleted, as asked):** the stopped Cloud SQL instance's
-10 GB disk and its backups (~$2–3/month), the reserved but unused GKE address 34.8.137.93
-(~$7/month) and the image registry above its free 0.5 GB (cents). Deleting those three
-would bring the bill down to about the VM's IP alone; turning Kubernetes back on then
-needs a new address and a database restore from the bucket backups.
+| Resource | State | $/month |
+|---|---|---|
+| VM `mahokshahvata` (e2-micro, us-central1-a) | stopped (TERMINATED); 30 GB disk with all data kept | $0 (free tier) |
+| VM external IP | released (no IP attached) | $0 |
+| GKE cluster `mahokshahvata` | 0 nodes, autoscaling off, no load balancer | $0 (free tier) |
+| Cloud SQL `mahokshahvata-db` | stopped (activation policy NEVER), disk kept | ~$2–3 |
+| Cloud Storage bucket, Secret Manager, Artifact Registry | kept | within free tiers (registry: cents) |
+| GitHub Actions | tests every push; **deploy is skipped** while the repo variable `SITE_HOST` is unset | $0 |
 
-### How the free setup works
+Latest database backup: `gs://project-262a2026-879b-4b49-88e-app-data/backups/daily_2026-12-13.dump`
+(taken just before the VM was stopped; the VM's own disk has the same data).
+
+### Turning the site back on (free tier VM, about 15 minutes)
+
+`P=project-262a2026-879b-4b49-88e`. Run from the repo root.
+
+1. Give the VM a public address and start it (a new IP; the old one was released):
+   ```bash
+   gcloud compute addresses create mahokshahvata-ip --region us-central1 --project $P
+   gcloud compute instances add-access-config mahokshahvata --zone us-central1-a --project $P \
+     --access-config-name external-nat \
+     --address $(gcloud compute addresses describe mahokshahvata-ip --region us-central1 --project $P --format='value(address)')
+   gcloud compute instances start mahokshahvata --zone us-central1-a --project $P
+   ```
+   Skip the `addresses create` line and drop `--address …` to use a cheaper ephemeral IP
+   that changes on every stop.
+2. `./deploy/free_tier_setup.sh`. It reads the VM's IP, sets the site address to
+   `<ip-with-dashes>.sslip.io` (for example `34-1-2-3.sslip.io`), starts db, app and Caddy,
+   and prints the address. Caddy gets the HTTPS certificate within a minute.
+3. Turn deploys back on: GitHub → Settings → Secrets and variables → Actions → Variables →
+   `SITE_HOST` = that address (or `gh variable set SITE_HOST --body 34-1-2-3.sslip.io`).
+4. Google sign-in: Firebase console (project `mahokshahvata`) → Authentication → Settings →
+   Authorized domains → add the new address.
+5. Update the live-site links in `presentation/index.html` and this README.
+
+The data comes back with the VM (it lives on the VM's disk). To restore a bucket backup
+instead, on the VM in `/opt/mahokshahvata` with `C` as in the day-to-day commands below:
+`gcloud storage cp gs://…/backups/<file>.dump backups/`, then
+`$C exec -T db pg_restore -U app -d mahokshahvata --clean --if-exists --no-owner < backups/<file>.dump`.
+
+To switch it off again: `gcloud compute instances stop …`, then
+`gcloud compute instances delete-access-config mahokshahvata --zone us-central1-a --access-config-name external-nat`,
+`gcloud compute addresses delete mahokshahvata-ip --region us-central1` and
+`gh variable delete SITE_HOST`. A reserved IP left unattached costs ~$7.30/month, double the attached price.
+
+### How the free tier VM works (while it's on)
 
 - **Containers** (`/opt/mahokshahvata` on the VM): `db` (postgres:16-alpine, data in
   `./pgdata`), `app` (the image tagged `live`) and `caddy` (certificates in `./caddy-data`).
@@ -65,14 +96,10 @@ needs a new address and a database restore from the bucket backups.
   `live` back to the previous commit. A deploy takes 3–8 minutes end to end.
 - **Backups:** [deploy/vm_backup.sh](deploy/vm_backup.sh) runs daily at 08:00 UTC: a
   `pg_dump` kept 14 days on the VM and copied to `gs://project-262a2026-879b-4b49-88e-app-data/backups/`.
-  The move from Cloud SQL is also there as `cloudsql_2026-12-11T1715.dump` on the VM
-  (all 10 tables matched row for row).
-- **Setup or refresh:** `./deploy/free_tier_setup.sh` copies the compose files and scripts,
-  installs both timers and starts everything. Safe to re-run.
 - **Firewall:** `mahokshahvata-web` allows 80/443 from anywhere; SSH (`mahokshahvata-ssh`)
   only from the team's IPs.
 
-Day-to-day commands (`P=project-262a2026-879b-4b49-88e`):
+Day-to-day commands:
 
 ```bash
 gcloud compute ssh mahokshahvata --zone us-central1-a --project $P
@@ -84,15 +111,13 @@ sudo systemctl start mahokshahvata-backup.service   # back up now
 $C exec db psql -U app -d mahokshahvata             # SQL prompt
 ```
 
-To restore a backup: `$C exec -T db pg_restore -U app -d mahokshahvata --clean --if-exists --no-owner < backups/<file>.dump`.
-
 ### Switching back to Kubernetes (about 30 minutes)
 
 1. Start Cloud SQL and wait for `RUNNABLE`:
    `gcloud sql instances patch mahokshahvata-db --activation-policy=ALWAYS --project $P`
-2. Copy the current data from the VM into Cloud SQL (it still holds the Dec 11 data):
-   dump on the VM with `$C exec -T db pg_dump -U app -d mahokshahvata -Fc > now.dump`, then
-   from the VM (it can reach Cloud SQL's private IP) restore with the app's password from
+2. Copy the current data into Cloud SQL (it still holds the Dec 11 data): start the VM
+   (step 1 above), dump with `$C exec -T db pg_dump -U app -d mahokshahvata -Fc > now.dump`,
+   then from the VM (it can reach Cloud SQL's private IP) restore with the app's password from
    Secret Manager: `pg_restore -h 10.27.48.3 -U app -d mahokshahvata --clean --if-exists --no-owner now.dump`.
 3. Nodes, pods and the load balancer:
    ```bash
@@ -101,10 +126,11 @@ To restore a backup: `$C exec -T db pg_restore -U app -d mahokshahvata --clean -
    kubectl scale deployment/app --replicas=1
    kubectl apply -f k8s/ingress.yaml    # only this file; k8s/deployment.yaml still names app:v6
    ```
+   The load balancer gets a new IP (34.8.137.93 is gone); the site is then
+   `<ip-with-dashes>.sslip.io` once the managed certificate covers it.
 4. Point the pipeline back at GKE: restore the `deploy` job of `.github/workflows/ci.yml`
-   from commit `80bea70` (`git show 80bea70:.github/workflows/ci.yml`).
-5. Stop the VM's stack (`$C down`) so only one copy of the app writes data, and change the
-   links back to https://34-8-137-93.sslip.io.
+   from commit `80bea70` (`git show 80bea70:.github/workflows/ci.yml`) and set the new address in it.
+5. Stop the VM so only one copy of the app writes data, and update the links.
 
 For the full or low-cost Kubernetes settings (pods, nodes, PDB, CPU request) see
 `git show 80bea70:README.md`, section "Turning it up, down or off".
